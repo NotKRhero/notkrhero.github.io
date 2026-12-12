@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>reconledger — encrypted bug bounty notebook, recon and reports</title>
+    <meta
+      name="description"
+      content="reconledger is a local-first bug bounty tool in Rust. It keeps scope, subdomains, endpoints, notes, findings and screenshots in one encrypted file, finds subdomains, runs safe in-scope checks and writes Markdown, HackerOne and Bugcrowd reports. No server, no account, one passphrase."
+    />
+    <meta name="theme-color" content="#070b16" />
+    <link rel="canonical" href="https://notkrhero.github.io/reconledger/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="reconledger — encrypted bug bounty notebook" />
+    <meta
+      property="og:description"
+      content="One encrypted file for your bug bounty program. Automatic subdomain discovery, safe scope-gated checks, and reports for HackerOne and Bugcrowd."
+    />
+    <meta property="og:url" content="https://notkrhero.github.io/reconledger/" />
+    <meta property="og:image" content="social-preview.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="reconledger — encrypted bug bounty notebook" />
+    <meta
+      name="twitter:description"
+      content="Scope, subdomains, endpoints, findings and reports in one encrypted file. Local only, no server."
+    />
+    <meta name="twitter:image" content="social-preview.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=JetBrains+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #070b16;
+        --bg-soft: #0c1222;
+        --card: #0b1120;
+        --line: #1d2942;
+        --ink: #f4f7ff;
+        --muted: #a9b4cc;
+        --dim: #7c88a1;
+        --teal: #5ee9d6;
+        --teal-soft: #123c3b;
+        --green: #5fdb91;
+        --amber: #f0bf5f;
+        --radius: 16px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background-color: var(--bg);
+        background-image:
+          radial-gradient(900px 520px at 12% -10%, #0e4a4e 0%, transparent 62%),
+          radial-gradient(760px 480px at 96% 8%, #08283e 0%, transparent 60%),
+          linear-gradient(180deg, var(--bg) 0%, #0c1222 45%, #070b16 100%);
+        background-repeat: no-repeat;
+        background-size: cover, cover, 100% 100%;
+        color: var(--ink);
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--teal);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      .wrap {
+        width: min(1120px, 100% - 3rem);
+        margin-inline: auto;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.4rem 0;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-weight: 800;
+        font-size: 1.05rem;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+      .brand:hover {
+        text-decoration: none;
+      }
+      .mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: linear-gradient(140deg, #123c3b, #0b2131);
+        border: 1px solid #2e7a72;
+        display: grid;
+        place-items: center;
+        color: var(--teal);
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.9rem;
+      }
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 1.4rem;
+        font-size: 0.92rem;
+        color: var(--muted);
+      }
+      nav a {
+        color: var(--muted);
+      }
+      nav a:hover {
+        color: var(--ink);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.7rem 1.1rem;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: #101a2e;
+        color: var(--ink);
+        font-weight: 600;
+        font-size: 0.94rem;
+        transition:
+          transform 0.15s ease,
+          border-color 0.15s ease,
+          background 0.15s ease;
+      }
+      .btn:hover {
+        text-decoration: none;
+        transform: translateY(-1px);
+        border-color: #2e7a72;
+        background: #132038;
+      }
+      .btn.primary {
+        background: linear-gradient(140deg, #2fd7c4, #1aa6a6);
+        border-color: transparent;
+        color: #04201f;
+      }
+      .btn.primary:hover {
+        background: linear-gradient(140deg, #4ce4d3, #21b8b8);
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 3rem;
+        align-items: center;
+        padding: 2.4rem 0 3.4rem;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0.38rem 0.85rem;
+        border-radius: 999px;
+        border: 1px solid #2e7a72;
+        background: rgba(18, 60, 59, 0.55);
+        color: var(--teal);
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.72rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      h1 {
+        font-size: clamp(2.3rem, 4.9vw, 3.75rem);
+        line-height: 1.02;
+        letter-spacing: -0.045em;
+        font-weight: 800;
+        margin: 1.1rem 0 0;
+      }
+      h1 span {
+        color: var(--teal);
+      }
+      .lead {
+        font-size: 1.16rem;
+        color: var(--muted);
+        margin: 1.1rem 0 0;
+        max-width: 34rem;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.7rem;
+        margin-top: 1.7rem;
+      }
+      .facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.4rem;
+        margin-top: 1.6rem;
+        color: var(--dim);
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.78rem;
+      }
+      .facts li {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+      }
+      .facts li::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 2px;
+        background: var(--teal);
+      }
+      .facts ul {
+        display: contents;
+      }
+      .term {
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: rgba(9, 14, 27, 0.9);
+        box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.9);
+        overflow: hidden;
+      }
+      .term-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--line);
+        background: #0d1424;
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.78rem;
+        color: var(--dim);
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+      }
+      .term pre {
+        margin: 0;
+        padding: 1.1rem 1.2rem 1.3rem;
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.84rem;
+        line-height: 1.95;
+        color: #dbe3f4;
+        overflow-x: auto;
+      }
+      .p {
+        color: var(--teal);
+      }
+      .ok {
+        color: var(--green);
+      }
+      .warn {
+        color: var(--amber);
+      }
+      .faint {
+        color: var(--dim);
+      }
+      section {
+        padding: 3.2rem 0;
+      }
+      h2 {
+        font-size: clamp(1.6rem, 3.4vw, 2.1rem);
+        letter-spacing: -0.03em;
+        margin: 0 0 0.5rem;
+      }
+      .sub {
+        color: var(--muted);
+        margin: 0 0 2rem;
+        max-width: 44rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(296px, 1fr));
+        gap: 1rem;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: linear-gradient(180deg, rgba(16, 26, 46, 0.85), rgba(11, 17, 32, 0.85));
+        padding: 1.4rem;
+      }
+      .card h3 {
+        margin: 0.7rem 0 0.35rem;
+        font-size: 1.02rem;
+        letter-spacing: -0.01em;
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.94rem;
+      }
+      .icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        border: 1px solid #2e7a72;
+        background: var(--teal-soft);
+        color: var(--teal);
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.95rem;
+      }
+      .steps {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+        background: rgba(9, 14, 27, 0.75);
+      }
+      .steps pre {
+        margin: 0;
+        padding: 1.4rem 1.5rem;
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.84rem;
+        line-height: 2;
+        overflow-x: auto;
+        color: #dbe3f4;
+      }
+      .copy {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.6rem 0.75rem 0.6rem 0.95rem;
+        border-bottom: 1px solid var(--line);
+        background: #0d1424;
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      button.copy-btn {
+        font: inherit;
+        font-size: 0.74rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--teal);
+        background: var(--teal-soft);
+        border: 1px solid #2e7a72;
+        border-radius: 8px;
+        padding: 0.32rem 0.65rem;
+        cursor: pointer;
+      }
+      button.copy-btn:hover {
+        background: #174b47;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.65rem 0;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        color: var(--dim);
+        font-weight: 500;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      td code,
+      p code,
+      li code {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.86em;
+        background: #101a2e;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 0.08rem 0.35rem;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 2rem 0 2.6rem;
+        color: var(--dim);
+        font-size: 0.85rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.8rem 1.4rem;
+        justify-content: space-between;
+        align-items: center;
+      }
+      footer a {
+        color: var(--muted);
+      }
+      @media (max-width: 880px) {
+        .hero,
+        .two {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding-top: 1rem;
+        }
+        nav .hide-sm {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="#top">
+          <span class="mark" aria-hidden="true">&gt;_</span>
+          reconledger
+        </a>
+        <nav>
+          <a class="hide-sm" href="#features">Features</a>
+          <a class="hide-sm" href="#start">Get started</a>
+          <a class="hide-sm" href="#install">Install</a>
+          <a class="btn" href="https://github.com/NotKRhero/reconledger">
+            GitHub
+          </a>
+        </nav>
+      </header>
+
+      <main id="top">
+        <div class="hero">
+          <div>
+            <span class="pill">local-first / encrypted / offline</span>
+            <h1>
+              Your whole bug<br />bounty program,<br /><span>one encrypted file</span>.
+            </h1>
+            <p class="lead">
+              reconledger is a notebook for security work. It keeps the scope,
+              subdomains, endpoints, notes, findings and screenshots of a target in
+              one encrypted file on your computer. It can also find subdomains, run
+              safe checks that stay in scope, and write the report for you.
+            </p>
+            <div class="actions">
+              <a class="btn primary" href="#install">Install reconledger</a>
+              <a class="btn" href="https://github.com/NotKRhero/reconledger">
+                Read the code
+              </a>
+            </div>
+            <div class="facts">
+              <ul>
+                <li>Rust binary</li>
+                <li>console, TUI and browser UI</li>
+                <li>no server or account</li>
+                <li>MIT license</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="term" aria-label="Example console session">
+            <div class="term-bar">
+              <span class="dot" style="background: #ff5f56"></span>
+              <span class="dot" style="background: #ffbd2e"></span>
+              <span class="dot" style="background: #27c93f"></span>
+              <span style="margin-left: 0.6rem">rl — console</span>
+            </div>
+            <pre><span class="p">rl:acme &gt;</span> targets
+  acme  <span class="faint">subs=128  eps=412  findings=7</span>
+<span class="p">rl:acme &gt;</span> discover acme
+<span class="ok">[+]</span> api.acme.test <span class="faint">in scope</span>
+<span class="ok">[+]</span> dev.acme.test <span class="faint">in scope</span>
+<span class="p">rl:acme &gt;</span> scan acme
+<span class="warn">[!]</span> reflected xss <span class="faint">/search?q=  medium</span>
+<span class="p">rl:acme &gt;</span> report --format hackerone
+<span class="ok">[+]</span> reports/acme-hackerone.md
+<span class="p">rl:acme &gt;</span> serve
+<span class="ok">[+]</span> 127.0.0.1:8787 <span class="faint">local only</span></pre>
+          </div>
+        </div>
+
+        <section id="features">
+          <h2>What it does</h2>
+          <p class="sub">
+            One tool for the boring parts of a hunt, so the notes, the evidence and
+            the report stay in one place.
+          </p>
+          <div class="grid">
+            <div class="card">
+              <div class="icon">*.</div>
+              <h3>Automatic subdomain discovery</h3>
+              <p>
+                Give it a domain. It does DNS lookups and keeps every host it finds,
+                with the source and the technology on each one.
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">!</div>
+              <h3>Safe checks, inside your scope</h3>
+              <p>
+                Every request must pass the scope rule. No request leaves your list,
+                the rate is low, and nothing destructive runs.
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">#</div>
+              <h3>Findings and reports</h3>
+              <p>
+                Log a finding with a severity and a status. Export a Markdown report,
+                or a HackerOne or Bugcrowd format, from the console or the web page.
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">@</div>
+              <h3>One encrypted vault</h3>
+              <p>
+                A single <code>vault.age</code> file, sealed with a passphrase. No
+                database server, no cloud sync, no account.
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">[]</div>
+              <h3>Three ways to work</h3>
+              <p>
+                A coloured console, a full screen terminal UI with panes and tabs, and
+                a local web page on <code>127.0.0.1</code>.
+              </p>
+            </div>
+            <div class="card">
+              <div class="icon">&gt;_</div>
+              <h3>Bring your own tools</h3>
+              <p>
+                Import output from subfinder, httpx, katana and nuclei. Keep the tools
+                you know, and let reconledger hold the result.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="start">
+          <h2>First target in six steps</h2>
+          <p class="sub">
+            Each command asks for the passphrase once. The scope file is a plain text
+            file with one host per line, for example <code>*.acme.test</code>.
+          </p>
+          <div class="two">
+            <div class="steps">
+              <div class="copy">
+                <span>console</span>
+                <button class="copy-btn" data-copy="steps-code">Copy</button>
+              </div>
+              <pre id="steps-code">rl init
+rl target add acme
+rl target add acme --scope-file scope.txt
+rl discover acme --domain acme.test
+rl scan acme
+rl serve</pre>
+            </div>
+            <div class="steps">
+              <div class="copy">
+                <span>scope.txt</span>
+                <button class="copy-btn" data-copy="scope-code">Copy</button>
+              </div>
+              <pre id="scope-code">acme.test
+*.acme.test
+api.acme.test
+# comments start with a hash</pre>
+            </div>
+          </div>
+        </section>
+
+        <section id="install">
+          <h2>Install</h2>
+          <p class="sub">
+            Three ways. The release gives two files: <code>rl</code> for the console
+            and <code>rl-tui</code> for the full screen interface. On Windows, double
+            click either one.
+          </p>
+          <div class="two">
+            <div class="card">
+              <h3>From source</h3>
+              <p style="margin-bottom: 0.9rem">Needs a Rust toolchain.</p>
+              <pre
+                style="
+                  margin: 0;
+                  font-family: &quot;JetBrains Mono&quot;, monospace;
+                  font-size: 0.82rem;
+                  color: #dbe3f4;
+                  white-space: pre-wrap;
+                "
+              >cargo install --git https://github.com/NotKRhero/reconledger --locked</pre>
+            </div>
+            <div class="card">
+              <h3>Homebrew</h3>
+              <p style="margin-bottom: 0.9rem">macOS and Linux.</p>
+              <pre
+                style="
+                  margin: 0;
+                  font-family: &quot;JetBrains Mono&quot;, monospace;
+                  font-size: 0.82rem;
+                  color: #dbe3f4;
+                  white-space: pre-wrap;
+                "
+              >brew install NotKRhero/tap/reconledger</pre>
+            </div>
+          </div>
+          <div class="card" style="margin-top: 1rem">
+            <h3>Prebuilt binary</h3>
+            <p>
+              Open the
+              <a href="https://github.com/NotKRhero/reconledger/releases">Releases</a>
+              page, download the file for your system, unpack it, and put
+              <code>rl</code> in your <code>PATH</code>.
+            </p>
+          </div>
+          <table style="margin-top: 1.6rem">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>What it opens</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>rl</code></td>
+                <td>The console: type commands in a coloured window.</td>
+              </tr>
+              <tr>
+                <td><code>rl-tui</code></td>
+                <td>The full screen terminal interface with panes and tabs.</td>
+              </tr>
+              <tr>
+                <td><code>rl serve</code></td>
+                <td>A web page on <code>127.0.0.1</code> that can also do the work.</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section>
+          <h2>Rules it follows</h2>
+          <div class="grid">
+            <div class="card">
+              <h3>Scope first</h3>
+              <p>
+                No scope, no scan. The tool tells you to add the scope before it sends
+                anything.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Low and slow</h3>
+              <p>
+                A clear user agent, short timeouts and a low request rate. It is a
+                notebook, not a load tester.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Local only</h3>
+              <p>
+                The web page listens on your machine only. Nothing is uploaded, and
+                the vault stays on your disk.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>reconledger — built for people who hunt bugs and keep notes.</span>
+        <span>
+          <a href="https://github.com/NotKRhero/reconledger">GitHub</a> ·
+          <a href="https://github.com/NotKRhero/reconledger/releases">Releases</a> ·
+          <a href="https://github.com/NotKRhero/reconledger/blob/main/README.md"
+            >Docs</a
+          >
+          · MIT
+        </span>
+      </footer>
+    </div>
+
+    <script>
+      document.querySelectorAll("button.copy-btn").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var id = button.getAttribute("data-copy");
+          var source = document.getElementById(id);
+          if (!source) return;
+          var text = source.textContent;
+          var done = function () {
+            button.textContent = "Copied";
+            setTimeout(function () {
+              button.textContent = "Copy";
+            }, 1400);
+          };
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done, function () {});
+            return;
+          }
+          var area = document.createElement("textarea");
+          area.value = text;
+          document.body.appendChild(area);
+          area.select();
+          try {
+            document.execCommand("copy");
+            done();
+          } catch (error) {
+            /* the user can select the text by hand */
+          }
+          document.body.removeChild(area);
+        });
+      });
+    </script>
+  </body>
+</html>
