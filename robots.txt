@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://notkrhero.github.io/reconledger/sitemap.xml
+Sitemap: https://notkrhero.github.io/sitemap.xml
